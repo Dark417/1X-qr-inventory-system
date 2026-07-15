@@ -1,0 +1,322 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>QR Inventory Display</title>
+<style>
+  :root {
+    --bg: #f4f5f7;
+    --panel: #ffffff;
+    --text: #1a1d23;
+    --muted: #6b7280;
+    --border: #e5e7eb;
+    --accent: #2563eb;
+    --accent-soft: #eff4ff;
+    --ok: #16a34a;
+    --low: #d97706;
+    --out: #dc2626;
+    --radius: 12px;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #0f1115;
+      --panel: #171a21;
+      --text: #e6e8eb;
+      --muted: #9aa1ac;
+      --border: #262a33;
+      --accent: #5b8cff;
+      --accent-soft: #17203a;
+    }
+  }
+  :root[data-theme="dark"] {
+    --bg: #0f1115; --panel: #171a21; --text: #e6e8eb; --muted: #9aa1ac;
+    --border: #262a33; --accent: #5b8cff; --accent-soft: #17203a;
+  }
+  :root[data-theme="light"] {
+    --bg: #f4f5f7; --panel: #ffffff; --text: #1a1d23; --muted: #6b7280;
+    --border: #e5e7eb; --accent: #2563eb; --accent-soft: #eff4ff;
+  }
+
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+  }
+
+  header {
+    padding: 24px clamp(16px, 4vw, 40px);
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    flex-wrap: wrap;
+  }
+  header h1 {
+    font-size: 1.4rem;
+    margin: 0;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+  header h1 .logo {
+    width: 32px; height: 32px;
+    border-radius: 8px;
+    background: var(--accent);
+    display: inline-flex; align-items: center; justify-content: center;
+    color: white; font-weight: 700; font-size: 0.9rem;
+  }
+  .subtitle { color: var(--muted); font-size: 0.85rem; margin-top: 2px; }
+
+  main {
+    padding: 24px clamp(16px, 4vw, 40px) 60px;
+    max-width: 1200px;
+    margin: 0 auto;
+  }
+
+  .stats {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+    gap: 14px;
+    margin-bottom: 24px;
+  }
+  .stat {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 16px 18px;
+  }
+  .stat .value { font-size: 1.6rem; font-weight: 700; }
+  .stat .label { color: var(--muted); font-size: 0.8rem; margin-top: 4px; }
+
+  .toolbar {
+    display: flex;
+    gap: 12px;
+    flex-wrap: wrap;
+    align-items: center;
+    margin-bottom: 18px;
+  }
+  .toolbar input[type="search"] {
+    flex: 1;
+    min-width: 200px;
+    padding: 10px 14px;
+    border-radius: 10px;
+    border: 1px solid var(--border);
+    background: var(--panel);
+    color: var(--text);
+    font-size: 0.9rem;
+  }
+  .toolbar select {
+    padding: 10px 12px;
+    border-radius: 10px;
+    border: 1px solid var(--border);
+    background: var(--panel);
+    color: var(--text);
+    font-size: 0.9rem;
+  }
+
+  .grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+    gap: 16px;
+  }
+
+  .card {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 16px;
+    display: flex;
+    gap: 14px;
+    align-items: flex-start;
+  }
+  .card .qr {
+    width: 64px; height: 64px;
+    flex-shrink: 0;
+    border-radius: 8px;
+    background: var(--accent-soft);
+    display: flex; align-items: center; justify-content: center;
+  }
+  .card .qr svg { width: 48px; height: 48px; }
+  .card .info { flex: 1; min-width: 0; }
+  .card .name {
+    font-weight: 600;
+    font-size: 0.95rem;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .card .sku { color: var(--muted); font-size: 0.75rem; margin-top: 2px; }
+  .card .meta {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-top: 10px;
+  }
+  .card .qty { font-size: 0.85rem; }
+  .badge {
+    font-size: 0.7rem;
+    font-weight: 600;
+    padding: 3px 8px;
+    border-radius: 999px;
+    text-transform: uppercase;
+    letter-spacing: 0.03em;
+  }
+  .badge.ok { color: var(--ok); background: color-mix(in srgb, var(--ok) 15%, transparent); }
+  .badge.low { color: var(--low); background: color-mix(in srgb, var(--low) 15%, transparent); }
+  .badge.out { color: var(--out); background: color-mix(in srgb, var(--out) 15%, transparent); }
+
+  .empty {
+    text-align: center;
+    color: var(--muted);
+    padding: 60px 0;
+  }
+
+  footer {
+    text-align: center;
+    color: var(--muted);
+    font-size: 0.75rem;
+    padding: 20px;
+  }
+</style>
+</head>
+<body>
+  <header>
+    <div>
+      <h1><span class="logo">1X</span> QR Inventory Display</h1>
+      <div class="subtitle">Live snapshot of tracked items and stock levels</div>
+    </div>
+  </header>
+
+  <main>
+    <section class="stats" id="stats"></section>
+
+    <div class="toolbar">
+      <input type="search" id="search" placeholder="Search by name or SKU…" />
+      <select id="filter">
+        <option value="all">All statuses</option>
+        <option value="ok">In stock</option>
+        <option value="low">Low stock</option>
+        <option value="out">Out of stock</option>
+      </select>
+    </div>
+
+    <section class="grid" id="grid"></section>
+    <div class="empty" id="empty" hidden>No items match your search.</div>
+  </main>
+
+  <footer>QR Inventory System &middot; Display UI</footer>
+
+<script>
+  const items = [
+    { name: "Wireless Mouse", sku: "SKU-1001", qty: 42, threshold: 10 },
+    { name: "USB-C Hub", sku: "SKU-1002", qty: 8, threshold: 10 },
+    { name: "Mechanical Keyboard", sku: "SKU-1003", qty: 0, threshold: 5 },
+    { name: "Monitor Stand", sku: "SKU-1004", qty: 17, threshold: 5 },
+    { name: "HDMI Cable 2m", sku: "SKU-1005", qty: 63, threshold: 20 },
+    { name: "Webcam 1080p", sku: "SKU-1006", qty: 4, threshold: 6 },
+    { name: "Laptop Sleeve 14\"", sku: "SKU-1007", qty: 0, threshold: 5 },
+    { name: "Desk Lamp", sku: "SKU-1008", qty: 25, threshold: 8 },
+    { name: "Bluetooth Speaker", sku: "SKU-1009", qty: 12, threshold: 10 },
+  ];
+
+  function status(item) {
+    if (item.qty === 0) return "out";
+    if (item.qty <= item.threshold) return "low";
+    return "ok";
+  }
+
+  function statusLabel(s) {
+    return { ok: "In stock", low: "Low stock", out: "Out of stock" }[s];
+  }
+
+  // Deterministic pseudo-QR pattern generated from the SKU string (visual only).
+  function qrSvg(seed) {
+    let hash = 0;
+    for (let i = 0; i < seed.length; i++) hash = (hash * 31 + seed.charCodeAt(i)) >>> 0;
+    const size = 6;
+    let cells = "";
+    for (let y = 0; y < size; y++) {
+      for (let x = 0; x < size; x++) {
+        hash = (hash * 1103515245 + 12345) >>> 0;
+        if (hash % 2 === 0) {
+          cells += `<rect x="${x}" y="${y}" width="1" height="1" fill="currentColor"/>`;
+        }
+      }
+    }
+    return `<svg viewBox="0 0 ${size} ${size}" xmlns="http://www.w3.org/2000/svg" style="color:var(--accent)">${cells}</svg>`;
+  }
+
+  function renderStats() {
+    const total = items.length;
+    const ok = items.filter((i) => status(i) === "ok").length;
+    const low = items.filter((i) => status(i) === "low").length;
+    const out = items.filter((i) => status(i) === "out").length;
+    const totalUnits = items.reduce((sum, i) => sum + i.qty, 0);
+
+    const stats = [
+      { label: "Total SKUs", value: total },
+      { label: "Total Units", value: totalUnits },
+      { label: "In Stock", value: ok },
+      { label: "Low Stock", value: low },
+      { label: "Out of Stock", value: out },
+    ];
+
+    document.getElementById("stats").innerHTML = stats
+      .map((s) => `<div class="stat"><div class="value">${s.value}</div><div class="label">${s.label}</div></div>`)
+      .join("");
+  }
+
+  function renderGrid() {
+    const query = document.getElementById("search").value.trim().toLowerCase();
+    const filter = document.getElementById("filter").value;
+
+    const filtered = items.filter((item) => {
+      const matchesQuery =
+        item.name.toLowerCase().includes(query) || item.sku.toLowerCase().includes(query);
+      const matchesFilter = filter === "all" || status(item) === filter;
+      return matchesQuery && matchesFilter;
+    });
+
+    const grid = document.getElementById("grid");
+    const empty = document.getElementById("empty");
+
+    if (filtered.length === 0) {
+      grid.innerHTML = "";
+      empty.hidden = false;
+      return;
+    }
+    empty.hidden = true;
+
+    grid.innerHTML = filtered
+      .map((item) => {
+        const s = status(item);
+        return `
+          <div class="card">
+            <div class="qr">${qrSvg(item.sku)}</div>
+            <div class="info">
+              <div class="name" title="${item.name}">${item.name}</div>
+              <div class="sku">${item.sku}</div>
+              <div class="meta">
+                <span class="qty">${item.qty} units</span>
+                <span class="badge ${s}">${statusLabel(s)}</span>
+              </div>
+            </div>
+          </div>
+        `;
+      })
+      .join("");
+  }
+
+  document.getElementById("search").addEventListener("input", renderGrid);
+  document.getElementById("filter").addEventListener("change", renderGrid);
+
+  renderStats();
+  renderGrid();
+</script>
+</body>
+</html>
